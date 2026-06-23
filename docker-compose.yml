@@ -1,0 +1,25 @@
+# RabbitMQ com o plugin de gerenciamento (Management UI).
+#
+#   - 5672  -> porta AMQP (onde a aplicação Python se conecta via pika)
+#   - 15672 -> Management UI (abra http://localhost:15672 no navegador)
+#
+# Usuário/senha padrão desta demo: demo / demo
+#
+# Subir:    docker compose up -d      (ou ./run.sh, que faz tudo)
+# Derrubar: docker compose down
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rabbitmq_demo
+    hostname: rabbitmq-demo
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: demo
+      RABBITMQ_DEFAULT_PASS: demo
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12

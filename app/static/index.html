@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo RabbitMQ · Publish / Subscribe</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🐰 <strong>RabbitMQ</strong> · Demo Publish/Subscribe</div>
+    <div class="broker">
+      <span id="broker-dot" class="dot off"></span>
+      <span id="broker-text">conectando…</span>
+      <button id="btn-check" class="ghost">testar broker</button>
+      <a class="ghost link" href="http://localhost:15672" target="_blank">Management UI ↗</a>
+      <button id="btn-stop-all" class="danger">parar tudo</button>
+    </div>
+  </header>
+
+  <!-- Cenários prontos: preenchem os formulários e/ou montam o cenário -->
+  <section class="presets">
+    <span class="presets-label">Cenários:</span>
+    <button class="preset" data-preset="fanout">Fanout (broadcast)</button>
+    <button class="preset" data-preset="direct">Direct (routing)</button>
+    <button class="preset" data-preset="topic">Topic (curingas)</button>
+    <button class="preset" data-preset="workqueue">Work Queue (competindo)</button>
+    <button class="preset" data-preset="headers">Headers</button>
+    <span class="hint">→ clicam e configuram tudo; depois é só "Iniciar" / "Adicionar".</span>
+  </section>
+
+  <main class="grid">
+    <!-- ============================ PUBLISHER ============================ -->
+    <section class="col">
+      <h2>📤 Publisher</h2>
+      <form id="pub-form" class="card form">
+        <label>Nome <input name="label" value="Publisher" /></label>
+
+        <div class="row">
+          <label class="grow">Exchange
+            <input name="exchange" value="demo.topic" />
+          </label>
+          <label>Tipo
+            <select name="exchange_type">
+              <option value="topic">topic</option>
+              <option value="direct">direct</option>
+              <option value="fanout">fanout</option>
+              <option value="headers">headers</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="rk-field">Routing key(s) <span class="hint">(uma por linha; o publisher alterna entre elas)</span>
+          <textarea name="routing_keys" rows="2">pedido.criado
+pedido.pago
+log.erro</textarea>
+        </label>
+        <label class="rk-field">Modo das routing keys
+          <select name="rk_mode">
+            <option value="sequence">sequência (round-robin)</option>
+            <option value="random">aleatório</option>
+          </select>
+        </label>
+
+        <label class="headers-field hidden">Headers (JSON) <span class="hint">(p/ exchange "headers")</span>
+          <textarea name="headers" rows="2">{"tipo": "pedido", "regiao": "ne"}</textarea>
+        </label>
+
+        <label>Corpo da mensagem <span class="hint">({seq} {ts} {rand} {uuid})</span>
+          <input name="body_template" value="Mensagem #{seq} @ {ts}" />
+        </label>
+
+        <div class="row">
+          <label>Taxa (msg/s)
+            <input type="number" name="rate" value="2" min="0.1" step="0.1" />
+          </label>
+          <label>Qtd (0 = ∞)
+            <input type="number" name="count" value="0" min="0" />
+          </label>
+          <label>Padding (bytes)
+            <input type="number" name="padding_bytes" value="0" min="0" />
+          </label>
+        </div>
+
+        <div class="row checks">
+          <label class="chk"><input type="checkbox" name="durable_exchange" /> exchange durável</label>
+          <label class="chk"><input type="checkbox" name="persistent" /> msg persistente</label>
+        </div>
+
+        <button type="submit" class="primary">▶ Iniciar publisher</button>
+      </form>
+
+      <div id="pub-running" class="running"></div>
+
+      <div class="feed-head">
+        <h3>Mensagens publicadas <span id="pub-count" class="badge">0</span></h3>
+        <button id="pub-clear" class="mini" type="button">limpar</button>
+      </div>
+      <div id="pub-feed" class="feed"></div>
+    </section>
+
+    <!-- =========================== SUBSCRIBERS ========================== -->
+    <section class="col col-wide">
+      <h2>📥 Subscribers</h2>
+      <form id="sub-form" class="card form">
+        <div class="row">
+          <label class="grow">Nome <input name="label" value="Subscriber" /></label>
+          <label class="grow">Fila <span class="hint">(vazio = fila exclusiva temporária)</span>
+            <input name="queue_name" value="" placeholder="(auto)" />
+          </label>
+        </div>
+
+        <div class="row">
+          <label class="grow">Exchange <input name="exchange" value="demo.topic" /></label>
+          <label>Tipo
+            <select name="exchange_type">
+              <option value="topic">topic</option>
+              <option value="direct">direct</option>
+              <option value="fanout">fanout</option>
+              <option value="headers">headers</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="bk-field">Binding key(s) <span class="hint">(topic: * = 1 palavra, # = várias)</span>
+          <textarea name="binding_keys" rows="2">pedido.*</textarea>
+        </label>
+
+        <div class="headers-field hidden">
+          <label>Binding headers (JSON)
+            <textarea name="binding_headers" rows="2">{"tipo": "pedido"}</textarea>
+          </label>
+          <label>x-match
+            <select name="x_match">
+              <option value="all">all (todos)</option>
+              <option value="any">any (qualquer)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row">
+          <label>Prefetch (QoS)
+            <input type="number" name="prefetch" value="0" min="0" />
+          </label>
+          <label>Proc. (ms)
+            <input type="number" name="process_ms" value="0" min="0" />
+          </label>
+          <label>Prob. nack
+            <input type="number" name="nack_prob" value="0" min="0" max="1" step="0.1" />
+          </label>
+        </div>
+
+        <div class="row checks">
+          <label class="chk"><input type="checkbox" name="auto_ack" /> auto-ack</label>
+          <label class="chk"><input type="checkbox" name="requeue" checked /> requeue no nack</label>
+          <label class="chk"><input type="checkbox" name="durable_queue" /> fila durável</label>
+          <label class="chk"><input type="checkbox" name="exclusive" /> exclusiva</label>
+          <label class="chk"><input type="checkbox" name="auto_delete" checked /> auto-delete</label>
+        </div>
+
+        <button type="submit" class="primary">➕ Adicionar subscriber</button>
+      </form>
+
+      <div id="subs" class="subs-grid"></div>
+    </section>
+  </main>
+
+  <section class="logbar">
+    <div class="feed-head">
+      <h3>Log do sistema</h3>
+      <button id="log-clear" class="mini" type="button">limpar</button>
+    </div>
+    <div id="log" class="log"></div>
+  </section>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
